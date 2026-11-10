@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MusicGen — Universal AI Music Director</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Mukta:wght@400;600;700&family=Tiro+Devanagari+Hindi&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0B0E14;
+  --surface: #121722;
+  --surface-card: #182030;
+  --surface-hover: #202b3f;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #F3F4F6;
+  --text-muted: #9CA3AF;
+  --text-dim: #6B7280;
+  --accent-gold: #F59E0B;
+  --accent-purple: #8B5CF6;
+  --accent-cyan: #06B6D4;
+  --accent-pink: #EC4899;
+  --accent-green: #10B981;
+  --accent-red: #EF4444;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hindi: 'Mukta', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image: 
+    radial-gradient(circle at 20% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 80% 25%, rgba(236, 72, 153, 0.07) 0%, transparent 45%);
+  background-attachment: fixed;
+}
+
+/* TOP NAVBAR */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(11, 14, 20, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.back-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateX(-2px);
+}
+
+.brand-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: var(--accent-green);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.key-pill.demo {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: var(--accent-gold);
+}
+
+/* APP CONTAINER */
+.app-container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px 20px 80px;
+}
+
+/* TAB NAVIGATION */
+.main-tabs {
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: var(--radius);
+  margin-bottom: 24px;
+  gap: 4px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab-btn.active {
+  background: var(--surface-card);
+  color: var(--text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line-strong);
+}
+
+/* MINIMAL FORM CARD */
+.minimal-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 26px 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.step-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--accent-purple);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* GENRE PILLS / GRID */
+.genre-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.genre-card {
+  padding: 12px 10px;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.genre-card .icon {
+  font-size: 24px;
+  margin-bottom: 2px;
+}
+
+.genre-card .name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.genre-card .desc {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.genre-card:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.genre-card.selected {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: var(--accent-purple);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.3);
+  transform: translateY(-2px);
+}
+
+.genre-card.selected .name {
+  color: #fff;
+}
+
+/* STORY TEXTAREA */
+.story-box {
+  margin-bottom: 20px;
+}
+
+.story-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.quick-idea-btn {
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.quick-idea-btn:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: var(--accent-purple);
+  color: #fff;
+}
+
+textarea {
+  width: 100%;
+  min-height: 120px;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  transition: all 0.2s;
+}
+
+textarea:focus, input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent-purple);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+  background: var(--surface-hover);
+}
+
+/* OPTIONAL SETTINGS DRAWER */
+.opt-drawer {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 22px;
+}
+
+.opt-drawer summary {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.opt-drawer[open] summary {
+  margin-bottom: 14px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-group label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+select, input {
+  width: 100%;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+/* GENERATE BUTTON */
+.btn-generate {
+  width: 100%;
+  padding: 15px 24px;
+  background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 50%, #F97316 100%);
+  border: none;
+  border-radius: var(--radius);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-generate:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.45);
+}
+
+.btn-generate:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+/* STATUS BAR */
+.status-bar {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  justify-content: center;
+}
+
+.status-bar.error {
+  color: var(--accent-red);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* OUTPUT SECTION */
+#output-view {
+  margin-top: 36px;
+}
+
+.result-header {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.song-title-box h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.song-title-box .vibe-tag {
+  font-size: 12px;
+  color: var(--accent-purple);
+  font-weight: 600;
+}
+
+/* FILTER PILLS */
+.hub-filter-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0 16px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+}
+.hub-filter-bar::-webkit-scrollbar { display: none; }
+
+.hub-pill {
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.hub-pill.active {
+  background: var(--surface-card);
+  color: #fff;
+  border-color: var(--accent-purple);
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.25);
+}
+
+/* CATEGORY CARD / HUB */
+.hub-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  margin-bottom: 20px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.hub-head {
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hub-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hub-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* SUB SECTION ITEM CARD */
+.sub-card {
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.sub-head {
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sub-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.copy-btn {
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.copy-btn:hover {
+  background: var(--accent-purple);
+  border-color: var(--accent-purple);
+  color: #fff;
+}
+
+.copy-btn.copied {
+  background: var(--accent-green) !important;
+  border-color: var(--accent-green) !important;
+  color: #fff !important;
+}
+
+.sub-content {
+  padding: 14px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  max-height: 480px;
+  overflow-y: auto;
+  font-family: inherit;
+}
+
+.sub-content.code-view {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: #090C12;
+  color: #A7F3D0;
+}
+
+.sub-content.lyrics-devanagari {
+  font-family: var(--font-hindi);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* VIRAL HOOK HIGHLIGHT CARD */
+.hook-highlight {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(236, 72, 153, 0.1) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.hook-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FDE68A;
+  font-family: var(--font-hindi);
+  line-height: 1.6;
+  margin: 8px 0;
+}
+
+/* TITLE VARIATION CARDS */
+.titles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn-secondary {
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--line-strong);
+}
+
+/* HISTORY VIEW */
+.hist-item {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hist-info b {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.hist-info small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.hide { display: none !important; }
+
+@media (max-width: 640px) {
+  .app-container { padding: 14px 14px 60px; }
+  .minimal-card { padding: 18px 16px; }
+  .genre-selector-grid { grid-template-columns: repeat(2, 1fr); }
+  .top-nav { padding: 10px 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAVBAR -->
+<header class="top-nav">
+  <div class="nav-left">
+    <button class="back-btn" onclick="goBack()" title="Back to DayFlow">
+      ← <span>DayFlow</span>
+    </button>
+    <div class="brand-wrap">
+      <div class="brand-title">
+        <span>🎼 MusicGen</span>
+      </div>
+      <div class="brand-sub">Universal AI Song Director</div>
+    </div>
+  </div>
+</header>
+
+<main class="app-container">
+
+  <!-- MAIN TAB SWITCHER -->
+  <nav class="main-tabs">
+    <button class="tab-btn active" id="tabNew" onclick="switchMainTab('new')">
+      <span>✨</span> <span>Song Director</span>
+    </button>
+    <button class="tab-btn" id="tabHist" onclick="switchMainTab('hist')">
+      <span>📜</span> <span>History</span> <span id="histCount"></span>
+    </button>
+  </nav>
+
+  <!-- VIEW: NEW SONG DIRECTOR -->
+  <section id="viewNew">
+
+    <!-- MINIMAL CREATOR FORM -->
+    <div class="minimal-card">
+      
+      <!-- STEP 1: CHOOSE GENRE -->
+      <div class="step-label">Step 1 · Pick Song Genre & Vibe</div>
+      <div class="genre-selector-grid">
+        <div class="genre-card selected" onclick="pickGenre('Romantic & Slow Love', this)">
+          <div class="icon">💖</div>
+          <div class="name">Slow Love</div>
+          <div class="desc">Acoustic / Romantic</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Rap & Desi Hip-Hop', this)">
+          <div class="icon">🎤</div>
+          <div class="name">Rap & Drill</div>
+          <div class="desc">808s / Fast Flow</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Hard, Phonk & Aggressive', this)">
+          <div class="icon">⚡</div>
+          <div class="name">Hard & Phonk</div>
+          <div class="desc">Gym / Rage / Rock</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Soft, Lo-Fi & Bedroom Chill', this)">
+          <div class="icon">☕</div>
+          <div class="name">Soft Lo-Fi</div>
+          <div class="desc">Chill / Late Night</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Sad, Heartbreak & Virah', this)">
+          <div class="icon">🌧️</div>
+          <div class="name">Sad & Virah</div>
+          <div class="desc">Dard / Broken Heart</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Devotional, Bhajan & Sufi', this)">
+          <div class="icon">🕉️</div>
+          <div class="name">Devotional</div>
+          <div class="desc">Bhakti / Kirtan / Sufi</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Party, Punjabi Pop & Club', this)">
+          <div class="icon">🎉</div>
+          <div class="name">Party Pop</div>
+          <div class="desc">Dhol / Dance Club</div>
+        </div>
+
+        <div class="genre-card" onclick="pickGenre('Custom / Fusion', this)">
+          <div class="icon">🎸</div>
+          <div class="name">Custom</div>
+          <div class="desc">Any Style Fusion</div>
+        </div>
+      </div>
+
+      <!-- STEP 2: STORY / CONCEPT -->
+      <div class="story-box">
+        <div class="story-header">
+          <div class="step-label" style="margin-bottom:0;">Step 2 · Your Story, Topic or Feeling</div>
+          <button type="button" class="quick-idea-btn" onclick="loadRandomPromptIdea()">
+            🎲 Quick Idea
+          </button>
+        </div>
+        <textarea id="story" placeholder="Describe the story, real-life emotion, or concept for your song..."></textarea>
+      </div>
+
+      <!-- OPTIONAL FINE-TUNING (COLLAPSED) -->
+      <details class="opt-drawer">
+        <summary>🎛️ Optional Settings (Vocal, Language, Brand)</summary>
+        <div style="margin-top:12px;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="voice">Vocal Setup</label>
+              <select id="voice">
+                <option value="Auto / Best for Genre">Auto (AI selects best vocal match)</option>
+                <option value="Soulful Male Solo">Soulful Male Solo</option>
+                <option value="Velvet Female Solo">Velvet Female Solo</option>
+                <option value="Romantic Duet (Male + Female)">Romantic Duet (M + F)</option>
+                <option value="Rap Lead + Melodic Hook">Rap Lead + Melodic Hook</option>
+                <option value="Raw & Raspy Vocal">Raw & Raspy Vocal</option>
+                <option value="Whispering / Breathy ASMR">Whispering / Breathy</option>
+                <option value="Massive Choir / Crowd Ensemble">Massive Choir / Crowd</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="lang">Language Script</label>
+              <select id="lang">
+                <option value="Both (Devanagari + Roman Hindi)">Both (Devanagari + Roman)</option>
+                <option value="Urban Hinglish">Urban Hinglish (Modern Rap / Pop)</option>
+                <option value="Pure Devanagari Hindi">Pure Devanagari Hindi</option>
+                <option value="Punjabi + Hindi Blend">Punjabi + Hindi Blend</option>
+                <option value="English + Hindi Fusion">English + Hindi Fusion</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="must">Keywords to Include (Optional)</label>
+              <input id="must" placeholder="e.g. Baarish, 808, Kasam, Radha...">
+            </div>
+
+            <div class="form-group">
+              <label for="chan">Channel / Brand Name</label>
+              <input id="chan" value="DayFlow Records">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- SUBMIT ACTION -->
+      <button class="btn-generate" id="btnGenerate" onclick="generateSongPackage()">
+        <span>🚀 Direct & Generate Complete Song Package</span>
+      </button>
+
+      <!-- STATUS BAR -->
+      <div class="status-bar" id="statusBar"></div>
+    </div>
+
+    <!-- OUTPUT CONTAINER -->
+    <div id="output-view" class="hide">
+      <!-- Result Top Header -->
+      <div class="result-header">
+        <div class="song-title-box">
+          <h2 id="resSongTitle">Song Title</h2>
+          <div class="vibe-tag" id="resSongVibe">🎵 Genre & Vibe</div>
+        </div>
+        <button class="btn-secondary" id="btnCopyAll" onclick="copyEntireBundle()">
+          📦 Copy Full Production Sheet
+        </button>
+      </div>
+
+      <!-- FILTER PILLS FOR SECTIONS -->
+      <div class="hub-filter-bar">
+        <button class="hub-pill active" onclick="filterHub('all', this)">All Sections</button>
+        <button class="hub-pill" onclick="filterHub('suno', this)">🎛️ AI Prompts (Suno)</button>
+        <button class="hub-pill" onclick="filterHub('lyrics', this)">📝 Lyrics & Hook</button>
+        <button class="hub-pill" onclick="filterHub('production', this)">🎹 DAW Direction</button>
+        <button class="hub-pill" onclick="filterHub('artwork', this)">🎨 Cover Art</button>
+        <button class="hub-pill" onclick="filterHub('release', this)">🚀 YouTube & SEO</button>
+      </div>
+
+      <!-- DYNAMIC SECTION CONTENT -->
+      <div id="resultContent"></div>
+    </div>
+
+  </section>
+
+  <!-- VIEW: HISTORY -->
+  <section id="viewHist" class="hide">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+      <input id="histSearch" placeholder="Search saved songs..." style="flex:1; min-width:200px;" oninput="renderHistory()">
+      <div style="display:flex; gap:8px;">
+        <button class="btn-secondary" onclick="exportHistory()">💾 Export JSON</button>
+        <button class="btn-secondary" onclick="$('impFile').click()">📂 Import JSON</button>
+        <input type="file" id="impFile" accept=".json" class="hide" onchange="importHistory(event)">
+      </div>
+    </div>
+    <div id="histList"></div>
+  </section>
+
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
