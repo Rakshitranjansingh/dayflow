@@ -122,6 +122,30 @@
 <div class="section">
   <div class="section-title">Available Courses</div>
 
+  <!-- JavaWarmUp (7-8 YOE) -->
+  <div class="course-card" id="card-JavaWarmUp">
+    <div class="course-banner" style="background: linear-gradient(135deg, #FF7A3D 0%, #E25C1A 100%); color: #fff;">🔥</div>
+    <div class="course-body">
+      <div class="course-header">
+        <div class="course-title" style="color: var(--orange);">JavaWarmUp — Senior &amp; Staff Prep (7–8 YOE)</div>
+        <span class="course-badge badge-new" id="badge-JavaWarmUp">New · 7–8 YOE</span>
+      </div>
+      <div class="course-desc">36 deep-dive topics + 10 practical scenarios: LinkedList, Atomic/CAS, Multi-threading, HashMap, SQL LAG, Kafka EOS, Saga/Outbox, Hibernate N+1, Docker, GCP→AWS Lambda &amp; BigQuery.</div>
+      <div class="course-meta">
+        <span>🔥 46 Topics &amp; Labs</span>
+        <span>💻 Code + Key Points</span>
+        <span>🎯 7–8 YOE Depth</span>
+      </div>
+      <div class="course-progress" id="progress-JavaWarmUp" style="display:none">
+        <div class="course-progress-fill" id="progress-fill-JavaWarmUp" style="width:0%"></div>
+      </div>
+      <div class="course-footer">
+        <span class="course-progress-text" id="progress-text-JavaWarmUp"></span>
+        <button class="enroll-btn btn-enroll" id="btn-JavaWarmUp" onclick="handleCourseAction('JavaWarmUp')">Enroll Free</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Java Deep Dive & Microtopics (7+ YOE) -->
   <div class="course-card" id="card-Java_in_details">
     <div class="course-banner" style="background: linear-gradient(135deg, #FF6B35 0%, #E25C1A 100%); color: #fff;">☕</div>
@@ -331,6 +355,8 @@ function loadState() {
         };
       }
     }
+  } catch(e) {}
+
   // Backup sync for Java Deep Dive (Java_in_details)
   try {
     const javaDetailsDoneStr = localStorage.getItem('java_in_details_done_v1');
@@ -340,6 +366,25 @@ function loadState() {
         const existing = stateObj.learning.enrollments.Java_in_details || {};
         const pct = Math.round((doneArr.length / 1272) * 100);
         stateObj.learning.enrollments.Java_in_details = {
+          enrolled: true,
+          enrolledDate: existing.enrolledDate || new Date().toISOString().split('T')[0],
+          completed: doneArr,
+          progress: pct,
+          lastStudied: existing.lastStudied || new Date().toISOString()
+        };
+      }
+    }
+  } catch(e) {}
+
+  // Backup sync for JavaWarmUp
+  try {
+    const jwuDoneStr = localStorage.getItem('JavaWarmUp_done_v1');
+    if (jwuDoneStr) {
+      const doneArr = JSON.parse(jwuDoneStr);
+      if (Array.isArray(doneArr)) {
+        const existing = stateObj.learning.enrollments.JavaWarmUp || {};
+        const pct = Math.min(100, Math.round((doneArr.length / 46) * 100));
+        stateObj.learning.enrollments.JavaWarmUp = {
           enrolled: true,
           enrolledDate: existing.enrolledDate || new Date().toISOString().split('T')[0],
           completed: doneArr,
@@ -390,7 +435,7 @@ function init() {
 
 function updateHeroStats() {
   const enrollments = state.learning?.enrollments || {};
-  const activeCourseIds = ['Java_in_details', 'blind75', 'java_at_a_glance', 'High_level_design'];
+  const activeCourseIds = ['JavaWarmUp', 'Java_in_details', 'blind75', 'java_at_a_glance', 'High_level_design'];
   const activeEnrollments = activeCourseIds.map(id => enrollments[id]).filter(e => e && e.enrolled);
 
   const enrolled = activeEnrollments.length;
@@ -403,6 +448,7 @@ function updateHeroStats() {
 }
 
 function updateCourseCards() {
+  updateCourseCard('JavaWarmUp');
   updateCourseCard('Java_in_details');
   updateCourseCard('High_level_design');
   updateCourseCard('java_at_a_glance');
@@ -425,8 +471,8 @@ function updateCourseCard(courseId) {
     progressBar.style.display = 'block';
     progressFill.style.width = (enrollment.progress || 0) + '%';
     const done = enrollment.completed?.length || 0;
-    const total = courseId === 'Java_in_details' ? 1272 : courseId === 'blind75' ? 75 : courseId === 'High_level_design' ? 18 : 12;
-    const unit = courseId === 'Java_in_details' ? 'microtopics' : courseId === 'blind75' ? 'problems' : courseId === 'High_level_design' ? 'topics' : 'items';
+    const total = courseId === 'JavaWarmUp' ? 46 : courseId === 'Java_in_details' ? 1272 : courseId === 'blind75' ? 75 : courseId === 'High_level_design' ? 18 : 12;
+    const unit = courseId === 'JavaWarmUp' ? 'topics' : courseId === 'Java_in_details' ? 'microtopics' : courseId === 'blind75' ? 'problems' : courseId === 'High_level_design' ? 'topics' : 'items';
     progressText.textContent = `${done}/${total} ${unit} · ${enrollment.progress || 0}%`;
   }
 }
@@ -440,7 +486,7 @@ function handleCourseAction(courseId) {
   const enrollment = state.learning?.enrollments?.[courseId];
   if (enrollment?.enrolled) {
     // Already enrolled — go to course
-    window.location.href = courseId === 'Java_in_details' ? `Java_in_details/index.html` : courseId === 'High_level_design' ? `High_level_design/index.html` : courseId === 'blind75' ? `blind75/index.html` : `java-at-a-glance/index.html`;
+    window.location.href = courseId === 'JavaWarmUp' ? `JavaWarmUp/index.html` : courseId === 'Java_in_details' ? `Java_in_details/index.html` : courseId === 'High_level_design' ? `High_level_design/index.html` : courseId === 'blind75' ? `blind75/index.html` : `java-at-a-glance/index.html`;
   } else {
     // Show enroll modal
     pendingCourse = courseId;
@@ -449,7 +495,18 @@ function handleCourseAction(courseId) {
     const modalSub = document.getElementById('modal-sub');
     const modalStats = document.getElementById('modal-stats');
 
-    if (courseId === 'Java_in_details') {
+    if (courseId === 'JavaWarmUp') {
+      if (modalIcon) modalIcon.textContent = '🔥';
+      if (modalTitle) modalTitle.textContent = 'JavaWarmUp (7–8 YOE)';
+      if (modalSub) modalSub.textContent = 'Master 36 high-impact Java, Concurrency, SQL, Kafka, Hibernate, Cloud & Architecture topics plus 10 real-world production scenario labs.';
+      if (modalStats) {
+        modalStats.innerHTML = `
+          <div class="modal-stat"><div class="modal-stat-val">46</div><div class="modal-stat-lbl">Topics &amp; Labs</div></div>
+          <div class="modal-stat"><div class="modal-stat-val">8</div><div class="modal-stat-lbl">Modules</div></div>
+          <div class="modal-stat"><div class="modal-stat-val">Free</div><div class="modal-stat-lbl">Cost</div></div>
+        `;
+      }
+    } else if (courseId === 'Java_in_details') {
       if (modalIcon) modalIcon.textContent = '☕';
       if (modalTitle) modalTitle.textContent = 'Java Deep Dive & Microtopics (7+ YOE)';
       if (modalSub) modalSub.textContent = 'Master 1,270+ microtopics covering Virtual Threads, JVM Internals, Concurrency, Spring Boot, JPA, Kafka & 7 YOE Senior Interview Demands.';
@@ -535,10 +592,11 @@ function confirmEnroll() {
   closeModal();
   updateCourseCards();
   updateHeroStats();
+  const isJavaWarmUp = courseId === 'JavaWarmUp';
   const isBlind75 = courseId === 'blind75';
   const isHLD = courseId === 'High_level_design';
-  showToast(`✅ Enrolled! Starting ${isHLD ? 'High-Level Design' : isBlind75 ? 'Blind 75' : 'Java'} journey...`);
-  setTimeout(() => { window.location.href = isHLD ? `High_level_design/index.html` : isBlind75 ? `blind75/index.html` : `java-at-a-glance/index.html`; }, 1000);
+  showToast(`✅ Enrolled! Starting ${isJavaWarmUp ? 'JavaWarmUp (7–8 YOE)' : isHLD ? 'High-Level Design' : isBlind75 ? 'Blind 75' : 'Java'} journey...`);
+  setTimeout(() => { window.location.href = isJavaWarmUp ? `JavaWarmUp/index.html` : isHLD ? `High_level_design/index.html` : isBlind75 ? `blind75/index.html` : `java-at-a-glance/index.html`; }, 1000);
 }
 
 

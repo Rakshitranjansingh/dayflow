@@ -142,6 +142,52 @@ function syncLearnState() {
       }
     }
   } catch(e) {}
+
+  // Backup state sync from pal_backend_rest_v1
+  try {
+    const palStr = localStorage.getItem('pal_backend_rest_v1');
+    if (palStr) {
+      const parsedPal = JSON.parse(palStr);
+      const solvedArr = Array.isArray(parsedPal?.solved) ? parsedPal.solved : [];
+      if (typeof state !== 'undefined') {
+        if (!state.learning) state.learning = { enrollments: {} };
+        if (!state.learning.enrollments) state.learning.enrollments = {};
+        const existing = state.learning.enrollments.PAL_Backend || {};
+        const pct = Math.min(100, Math.round((solvedArr.length / 9) * 100));
+        state.learning.enrollments.PAL_Backend = {
+          enrolled: true,
+          enrolledDate: existing.enrolledDate || new Date().toISOString().split('T')[0],
+          completed: solvedArr,
+          xp: parsedPal.xp || 0,
+          progress: pct,
+          lastStudied: existing.lastStudied || new Date().toISOString()
+        };
+      }
+    }
+  } catch(e) {}
+
+  // Backup state sync directly from JavaWarmUp_done_v1
+  try {
+    const jwuDoneStr = localStorage.getItem('JavaWarmUp_done_v1');
+    if (jwuDoneStr) {
+      const doneArr = JSON.parse(jwuDoneStr);
+      if (Array.isArray(doneArr)) {
+        if (typeof state !== 'undefined') {
+          if (!state.learning) state.learning = { enrollments: {} };
+          if (!state.learning.enrollments) state.learning.enrollments = {};
+          const existing = state.learning.enrollments.JavaWarmUp || {};
+          const pct = Math.min(100, Math.round((doneArr.length / 46) * 100));
+          state.learning.enrollments.JavaWarmUp = {
+            enrolled: true,
+            enrolledDate: existing.enrolledDate || new Date().toISOString().split('T')[0],
+            completed: doneArr,
+            progress: pct,
+            lastStudied: existing.lastStudied || new Date().toISOString()
+          };
+        }
+      }
+    }
+  } catch(e) {}
 }
 
 // ============================================================
@@ -200,12 +246,37 @@ function renderLearnContent() {
 
   // Retrieve state or fallback (filtered by active courses)
   const enrollments = state.learning?.enrollments || {};
-  const activeCourseIds = ['blind75', 'java_at_a_glance', 'High_level_design', 'Interview_prep_full_stack', 'Java_in_details'];
+  const activeCourseIds = ['JavaWarmUp', 'PAL_Backend', 'blind75', 'java_at_a_glance', 'High_level_design', 'Interview_prep_full_stack', 'Java_in_details'];
   const activeEnrollments = activeCourseIds.map(id => enrollments[id]).filter(e => e && e.enrolled);
 
   const enrolled = activeEnrollments.length;
   const completed = activeEnrollments.filter(e => e.progress >= 100).length;
   const streak = Math.max(...activeEnrollments.map(e => e.streak || 0), 0);
+
+  // PAL: Backend Simulators State
+  const palEnrollment = enrollments.PAL_Backend;
+  let palBadgeHtml = '<span class="learn-course-badge learn-badge-new" id="learn-badge-PAL_Backend">New · Simulators</span>';
+  let palBtnHtml = '<button class="learn-enroll-btn learn-btn-enroll" id="learn-btn-PAL_Backend" onclick="handleCourseAction(\'PAL_Backend\')">Play Free →</button>';
+  let palProgressHtml = `
+    <div class="learn-course-progress" id="learn-progress-PAL_Backend" style="display:none">
+      <div class="learn-course-progress-fill" id="learn-progress-fill-PAL_Backend" style="width:0%"></div>
+    </div>
+  `;
+  let palProgressTextHtml = '<span class="learn-course-progress-text" id="learn-progress-text-PAL_Backend"></span>';
+
+  if (palEnrollment?.enrolled) {
+    const done = palEnrollment.completed?.length || 0;
+    const progressVal = palEnrollment.progress || 0;
+    const xpVal = palEnrollment.xp || 0;
+    palBadgeHtml = '<span class="learn-course-badge learn-badge-enrolled" id="learn-badge-PAL_Backend">✅ Enrolled</span>';
+    palBtnHtml = '<button class="learn-enroll-btn learn-btn-continue" id="learn-btn-PAL_Backend" onclick="handleCourseAction(\'PAL_Backend\')">Play Simulators →</button>';
+    palProgressHtml = `
+      <div class="learn-course-progress" id="learn-progress-PAL_Backend" style="display:block">
+        <div class="learn-course-progress-fill" id="learn-progress-fill-PAL_Backend" style="width:${progressVal}%"></div>
+      </div>
+    `;
+    palProgressTextHtml = `<span class="learn-course-progress-text" id="learn-progress-text-PAL_Backend">${done}/9 REST challenges · ${xpVal} XP</span>`;
+  }
 
   // High_level_design Course State
   const hldEnrollment = enrollments.High_level_design;
@@ -327,6 +398,30 @@ function renderLearnContent() {
     ifsProgressTextHtml = `<span class="learn-course-progress-text" id="learn-progress-text-Interview_prep_full_stack">${done}/241 questions · ${progressVal}%</span>`;
   }
 
+  // JavaWarmUp Course State
+  const jwuEnrollment = enrollments.JavaWarmUp;
+  let jwuBadgeHtml = '<span class="learn-course-badge learn-badge-new" id="learn-badge-JavaWarmUp">New · 7–8 YOE</span>';
+  let jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-enroll" id="learn-btn-JavaWarmUp" onclick="handleCourseAction(\'JavaWarmUp\')">Enroll Free</button>';
+  let jwuProgressHtml = `
+    <div class="learn-course-progress" id="learn-progress-JavaWarmUp" style="display:none">
+      <div class="learn-course-progress-fill" id="learn-progress-fill-JavaWarmUp" style="width:0%"></div>
+    </div>
+  `;
+  let jwuProgressTextHtml = '<span class="learn-course-progress-text" id="learn-progress-text-JavaWarmUp"></span>';
+
+  if (jwuEnrollment?.enrolled) {
+    const done = jwuEnrollment.completed?.length || 0;
+    const progressVal = jwuEnrollment.progress || 0;
+    jwuBadgeHtml = '<span class="learn-course-badge learn-badge-enrolled" id="learn-badge-JavaWarmUp">✅ Enrolled</span>';
+    jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-continue" id="learn-btn-JavaWarmUp" onclick="handleCourseAction(\'JavaWarmUp\')">Continue →</button>';
+    jwuProgressHtml = `
+      <div class="learn-course-progress" id="learn-progress-JavaWarmUp" style="display:block">
+        <div class="learn-course-progress-fill" id="learn-progress-fill-JavaWarmUp" style="width:${progressVal}%"></div>
+      </div>
+    `;
+    jwuProgressTextHtml = `<span class="learn-course-progress-text" id="learn-progress-text-JavaWarmUp">${done}/46 topics · ${progressVal}%</span>`;
+  }
+
   // Java_in_details Course State
   const jdEnrollment = enrollments.Java_in_details;
   let jdBadgeHtml = '<span class="learn-course-badge learn-badge-new" id="learn-badge-Java_in_details">New</span>';
@@ -376,6 +471,50 @@ function renderLearnContent() {
     <!-- COURSES -->
     <div class="learn-section">
       <div class="learn-section-title">Available Courses</div>
+
+      <!-- JavaWarmUp (7-8 YOE) -->
+      <div class="learn-course-card" id="learn-card-JavaWarmUp">
+        <div class="learn-course-banner" style="background: linear-gradient(135deg, #FF7A3D 0%, #E25C1A 100%); color: #fff;">🔥</div>
+        <div class="learn-course-body">
+          <div class="learn-course-header">
+            <div class="learn-course-title" style="color: var(--orange);">JavaWarmUp — Senior &amp; Staff Prep (7–8 YOE)</div>
+            ${jwuBadgeHtml}
+          </div>
+          <div class="learn-course-desc">36 deep-dive interview topics + 10 practical production scenarios: LinkedList, Atomic/CAS, Multi-threading, HashMap, SQL LAG, Kafka EOS, Saga/Outbox, Hibernate N+1, Docker, GCP→AWS Lambda &amp; BigQuery quotas.</div>
+          <div class="learn-course-meta">
+            <span>🔥 46 Topics &amp; Scenarios</span>
+            <span>💻 Production Code + Key Points</span>
+            <span>🎯 7–8 YOE Depth</span>
+          </div>
+          ${jwuProgressHtml}
+          <div class="learn-course-footer">
+            ${jwuProgressTextHtml}
+            ${jwuBtnHtml}
+          </div>
+        </div>
+      </div>
+
+      <!-- PAL: Backend Simulators -->
+      <div class="learn-course-card" id="learn-card-PAL_Backend">
+        <div class="learn-course-banner" style="background: linear-gradient(135deg, #6C63FF 0%, #2D6BE4 100%); color: #fff;">🤖</div>
+        <div class="learn-course-body">
+          <div class="learn-course-header">
+            <div class="learn-course-title" style="color: var(--accent);">PAL: Backend Simulators (Play &amp; Learn)</div>
+            ${palBadgeHtml}
+          </div>
+          <div class="learn-course-desc">Game-based Backend engineering with Your PAL! Topic 01 Live: REST APIs guided simulator road across Level 1, Level 2 &amp; Level 3.</div>
+          <div class="learn-course-meta">
+            <span>🎮 Topic 01: REST APIs</span>
+            <span>🛣️ 9-Step Simulator Road</span>
+            <span>🤖 20-Topic Roadmap</span>
+          </div>
+          ${palProgressHtml}
+          <div class="learn-course-footer">
+            ${palProgressTextHtml}
+            ${palBtnHtml}
+          </div>
+        </div>
+      </div>
 
       <!-- Java_in_details (JDDR) -->
       <div class="learn-course-card" id="learn-card-Java_in_details">
@@ -494,7 +633,20 @@ function renderLearnContent() {
 function handleCourseAction(courseId) {
   const enrollment = state.learning?.enrollments?.[courseId];
   if (enrollment?.enrolled) {
-    if (courseId === 'blind75') {
+    if (courseId === 'JavaWarmUp') {
+      if (modalIcon) modalIcon.textContent = '🔥';
+      if (modalTitle) modalTitle.textContent = 'JavaWarmUp (7–8 YOE)';
+      if (modalSub) modalSub.textContent = 'Master 36 high-impact Java, Concurrency, SQL, Kafka, Hibernate, Cloud & Architecture topics plus 10 real-world production scenario labs.';
+      if (modalStats) {
+        modalStats.innerHTML = `
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">46</div><div class="learn-modal-stat-lbl">Topics &amp; Labs</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">8</div><div class="learn-modal-stat-lbl">Modules</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">Free</div><div class="learn-modal-stat-lbl">Cost</div></div>
+        `;
+      }
+    } else if (courseId === 'PAL_Backend') {
+      window.location.href = `learn/PAL/Backend/index.html`;
+    } else if (courseId === 'blind75') {
       window.location.href = `learn/blind75/index.html`;
     } else if (courseId === 'java_at_a_glance') {
       window.location.href = `learn/java-at-a-glance/index.html`;
@@ -515,7 +667,29 @@ function handleCourseAction(courseId) {
     const modalSub = document.getElementById('learn-modal-sub');
     const modalStats = document.getElementById('learn-modal-stats');
 
-    if (courseId === 'High_level_design') {
+    if (courseId === 'JavaWarmUp') {
+      if (modalIcon) modalIcon.textContent = '🔥';
+      if (modalTitle) modalTitle.textContent = 'JavaWarmUp (7–8 YOE)';
+      if (modalSub) modalSub.textContent = 'Master 36 high-impact Java, Concurrency, SQL, Kafka, Hibernate, Cloud & Architecture topics plus 10 real-world production scenario labs.';
+      if (modalStats) {
+        modalStats.innerHTML = `
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">46</div><div class="learn-modal-stat-lbl">Topics &amp; Labs</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">8</div><div class="learn-modal-stat-lbl">Modules</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">Free</div><div class="learn-modal-stat-lbl">Cost</div></div>
+        `;
+      }
+    } else if (courseId === 'PAL_Backend') {
+      if (modalIcon) modalIcon.textContent = '🤖';
+      if (modalTitle) modalTitle.textContent = 'PAL: Backend Simulators';
+      if (modalSub) modalSub.textContent = 'Play & Learn software development interactively with Your PAL! Topic 01 (REST APIs) features a 9-step simulator road across Level 1, Level 2 & Level 3.';
+      if (modalStats) {
+        modalStats.innerHTML = `
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">20</div><div class="learn-modal-stat-lbl">Topics</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">3</div><div class="learn-modal-stat-lbl">Levels</div></div>
+          <div class="learn-modal-stat"><div class="learn-modal-stat-val">Free</div><div class="learn-modal-stat-lbl">Cost</div></div>
+        `;
+      }
+    } else if (courseId === 'High_level_design') {
       if (modalIcon) modalIcon.textContent = '🏗️';
       if (modalTitle) modalTitle.textContent = 'High-Level System Design (HLD)';
       if (modalSub) modalSub.textContent = 'Master 18 core system design topics: OSI layers, CAP theorem, microservices, consistent hashing, rate limiters, Kafka, caching & security.';
@@ -605,7 +779,7 @@ function confirmLearnEnroll() {
   if (!state.habits) state.habits = { categories: [] };
   const skillCat = state.habits.categories?.find(c => c.id === 'skill');
   if (skillCat) {
-    const habitName = courseId === 'blind75' ? '🎯 Study Blind 75' : '☕ Study Java';
+    const habitName = courseId === 'PAL_Backend' ? '🤖 Play PAL Backend' : courseId === 'blind75' ? '🎯 Study Blind 75' : '☕ Study Java';
     const habitId = `learn-${courseId}`;
     const alreadyExists = skillCat.items?.find(i => i.id === habitId || i.name === habitName);
     if (!alreadyExists) {
@@ -619,16 +793,18 @@ function confirmLearnEnroll() {
   renderLearnContent();
   updateLearnBadge();
 
+  const isJavaWarmUp = courseId === 'JavaWarmUp';
+  const isPalBackend = courseId === 'PAL_Backend';
   const isBlind75 = courseId === 'blind75';
   const isHLD = courseId === 'High_level_design';
   const isIFS = courseId === 'Interview_prep_full_stack';
   const isJavaDetails = courseId === 'Java_in_details';
   if (typeof showToast === 'function') {
-    showToast(`✅ Enrolled! Starting ${isJavaDetails ? 'Java Deep Dive Roadmap' : isHLD ? 'High-Level Design' : isBlind75 ? 'Blind 75' : 'Java'} journey...`);
+    showToast(`✅ Enrolled! Starting ${isJavaWarmUp ? 'JavaWarmUp (7–8 YOE)' : isPalBackend ? 'PAL Backend Simulators' : isJavaDetails ? 'Java Deep Dive Roadmap' : isHLD ? 'High-Level Design' : isBlind75 ? 'Blind 75' : 'Java'} journey...`);
   }
   
   setTimeout(() => {
-    window.location.href = isJavaDetails ? `learn/Java_in_details/index.html` : isHLD ? `learn/High_level_design/index.html` : isBlind75 ? `learn/blind75/index.html` : isIFS ? `learn/Interview_prep_full_stack/index.html` : `learn/java-at-a-glance/index.html`;
+    window.location.href = isJavaWarmUp ? `learn/JavaWarmUp/index.html` : isPalBackend ? `learn/PAL/Backend/index.html` : isJavaDetails ? `learn/Java_in_details/index.html` : isHLD ? `learn/High_level_design/index.html` : isBlind75 ? `learn/blind75/index.html` : isIFS ? `learn/Interview_prep_full_stack/index.html` : `learn/java-at-a-glance/index.html`;
   }, 1000);
 }
 
@@ -647,7 +823,7 @@ function closeLearnModal() {
 function updateLearnBadge() {
   syncLearnState();
   const enrollments = state.learning?.enrollments || {};
-  const activeCourseIds = ['blind75', 'java_at_a_glance', 'High_level_design'];
+  const activeCourseIds = ['JavaWarmUp', 'PAL_Backend', 'blind75', 'java_at_a_glance', 'High_level_design'];
   const activeEnrolled = activeCourseIds.map(id => enrollments[id]).filter(e => e && e.enrolled);
   const badge = document.getElementById('learn-badge');
   if (!badge) return;
