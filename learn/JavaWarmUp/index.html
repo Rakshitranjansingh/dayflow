@@ -798,11 +798,30 @@ function copyCode(btn) {
   const pre = btn.nextElementSibling;
   if (!pre) return;
   const text = pre.innerText || pre.textContent;
-  navigator.clipboard.writeText(text).then(() => {
+  const markCopied = () => {
     const prev = btn.textContent;
     btn.textContent = '✓ Copied';
     setTimeout(() => btn.textContent = prev, 1400);
-  }).catch(() => {});
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(markCopied).catch(() => fallbackCopy(text, markCopied));
+  } else {
+    fallbackCopy(text, markCopied);
+  }
+}
+
+function fallbackCopy(text, onSuccess) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    onSuccess();
+  } catch (e) {}
 }
 
 function renderTopics() {
@@ -954,7 +973,11 @@ function updateProgressUI() {
   document.getElementById('progress-fill').style.width = `${pct}%`;
 }
 
-window.onload = init;
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
 </script>
 </body>
 </html>

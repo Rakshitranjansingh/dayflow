@@ -401,7 +401,7 @@ function renderLearnContent() {
   // JavaWarmUp Course State
   const jwuEnrollment = enrollments.JavaWarmUp;
   let jwuBadgeHtml = '<span class="learn-course-badge learn-badge-new" id="learn-badge-JavaWarmUp">New · 7–8 YOE</span>';
-  let jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-enroll" id="learn-btn-JavaWarmUp" onclick="handleCourseAction(\'JavaWarmUp\')">Enroll Free</button>';
+  let jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-enroll" id="learn-btn-JavaWarmUp" onclick="event.stopPropagation(); handleCourseAction(\'JavaWarmUp\')">Enroll Free</button>';
   let jwuProgressHtml = `
     <div class="learn-course-progress" id="learn-progress-JavaWarmUp" style="display:none">
       <div class="learn-course-progress-fill" id="learn-progress-fill-JavaWarmUp" style="width:0%"></div>
@@ -413,7 +413,7 @@ function renderLearnContent() {
     const done = jwuEnrollment.completed?.length || 0;
     const progressVal = jwuEnrollment.progress || 0;
     jwuBadgeHtml = '<span class="learn-course-badge learn-badge-enrolled" id="learn-badge-JavaWarmUp">✅ Enrolled</span>';
-    jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-continue" id="learn-btn-JavaWarmUp" onclick="handleCourseAction(\'JavaWarmUp\')">Continue →</button>';
+    jwuBtnHtml = '<button class="learn-enroll-btn learn-btn-continue" id="learn-btn-JavaWarmUp" onclick="event.stopPropagation(); handleCourseAction(\'JavaWarmUp\')">Continue →</button>';
     jwuProgressHtml = `
       <div class="learn-course-progress" id="learn-progress-JavaWarmUp" style="display:block">
         <div class="learn-course-progress-fill" id="learn-progress-fill-JavaWarmUp" style="width:${progressVal}%"></div>
@@ -473,7 +473,7 @@ function renderLearnContent() {
       <div class="learn-section-title">Available Courses</div>
 
       <!-- JavaWarmUp (7-8 YOE) -->
-      <div class="learn-course-card" id="learn-card-JavaWarmUp">
+      <div class="learn-course-card" id="learn-card-JavaWarmUp" style="cursor: pointer;" onclick="handleCourseAction('JavaWarmUp')">
         <div class="learn-course-banner" style="background: linear-gradient(135deg, #FF7A3D 0%, #E25C1A 100%); color: #fff;">🔥</div>
         <div class="learn-course-body">
           <div class="learn-course-header">
