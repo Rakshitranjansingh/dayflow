@@ -933,6 +933,10 @@ async function generateVoiceNarratorAudio() {
   }
   const voiceName = (window._contentVoiceGender === 'male') ? 'Schedar' : 'Kore';
   const cleanNarrativeText = cleanScriptForSpeech(rawScript);
+  if (!cleanNarrativeText || !cleanNarrativeText.trim()) {
+    if (typeof showToast === 'function') showToast('⚠️ Script has no speakable text.');
+    return;
+  }
 
   // 1. Determine chunking based on remaining daily limit
   const today = getTtsTodayStr();
@@ -958,12 +962,6 @@ async function generateVoiceNarratorAudio() {
     }
   }
 
-  // 2. Increment daily counter based on chunk count
-  state.ttsCounter.count += chunks.length;
-  saveState();
-  triggerDriveSync();
-  updateTtsCounterUI();
-
   const statusText = document.getElementById('c-audio-status');
   if (statusText) {
     statusText.textContent = chunks.length > 1 ? 'Generating Voice (2 Chunks)...' : 'Generating Voice...';
@@ -971,14 +969,21 @@ async function generateVoiceNarratorAudio() {
   }
 
   try {
-    // 3. Make parallel API requests for each chunk
+    // 2. Make parallel API requests for each chunk (with TTS model fallback chain)
     const promises = chunks.map(chunkText => callSingleTtsChunk(chunkText, voiceName, apiKey));
-    const base64Results = await Promise.all(promises);
+    const chunkResults = await Promise.all(promises);
+
+    // 3. Increment daily counter ONLY after TTS API succeeds
+    state.ttsCounter.count += chunks.length;
+    saveState();
+    triggerDriveSync();
+    updateTtsCounterUI();
 
     if (statusText) statusText.textContent = 'Generating WAV...';
 
     // 4. Convert base64 segments to signed 16-bit mono PCM arrays
-    const pcmArrays = base64Results.map(base64Data => {
+    const sampleRate = chunkResults[0]?.sampleRate || 24000;
+    const pcmArrays = chunkResults.map(({ base64Data }) => {
       const binaryString = atob(base64Data);
       const alignedLen = binaryString.length - (binaryString.length % 2);
       const rawBytes = new Uint8Array(alignedLen);
@@ -998,7 +1003,7 @@ async function generateVoiceNarratorAudio() {
     }
 
     // 6. Encode combined PCM to lossless WAV format
-    const wavBlob = encodeWav(combinedPcm, 24000);
+    const wavBlob = encodeWav(combinedPcm, sampleRate);
     const audioUrl = URL.createObjectURL(wavBlob);
 
     // Save cache settings
@@ -1045,34 +1050,63 @@ async function generateVoiceNarratorAudio() {
   }
 }
 
-async function callSingleTtsChunk(text, voiceName, apiKey) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { text: `NARRATOR INSTRUCTIONS:
-- You are a professional, high-fidelity voice-over artist.
-- Read the script below with absolute clarity, crisp articulation, and a sharp voice.
-- Maintain a highly consistent voice quality, volume level, and steady pacing from the first word to the very end of the narration.
-- Do NOT let the voice drift, whisper, fade out, or accumulate metallic distortion over time. Keep the tone natural and uniform throughout.
+const CONTENT_TTS_MODELS = [
+  'gemini-2.5-flash-preview-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+  'gemini-2.5-flash-tts'
+];
 
-SCRIPT TO READ:` },
-          { text: text }
-        ]
-      }],
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: voiceName }
-          }
+async function callSingleTtsChunk(text, voiceName, apiKey, modelIndex = 0) {
+  if (modelIndex >= CONTENT_TTS_MODELS.length) {
+    throw new Error('All Gemini TTS models failed or are rate-limited. Try again shortly.');
+  }
+
+  const model = CONTENT_TTS_MODELS[modelIndex];
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const payload = {
+    contents: [{
+      parts: [{
+        text: `Read clearly and naturally at a steady pace:\n\n${text}`
+      }]
+    }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: voiceName }
         }
       }
-    })
-  });
+    }
+  };
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (netErr) {
+    console.warn(`Network error on TTS model ${model}:`, netErr);
+    if (modelIndex + 1 < CONTENT_TTS_MODELS.length) {
+      return callSingleTtsChunk(text, voiceName, apiKey, modelIndex + 1);
+    }
+    throw netErr;
+  }
+
+  if (response.status === 429) {
+    console.warn(`${model} TTS rate limited (429) → trying next TTS model...`);
+    if (modelIndex + 1 < CONTENT_TTS_MODELS.length) {
+      await new Promise(res => setTimeout(res, 800));
+      return callSingleTtsChunk(text, voiceName, apiKey, modelIndex + 1);
+    }
+  }
+
+  if ((response.status === 404 || response.status === 400 || response.status >= 500) && modelIndex + 1 < CONTENT_TTS_MODELS.length) {
+    console.warn(`${model} TTS returned ${response.status} → trying fallback TTS model...`);
+    return callSingleTtsChunk(text, voiceName, apiKey, modelIndex + 1);
+  }
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
@@ -1080,14 +1114,23 @@ SCRIPT TO READ:` },
   }
 
   const data = await response.json();
-  const candidatePart = data.candidates?.[0]?.content?.parts?.[0];
-  const base64Data = candidatePart?.inlineData?.data;
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const audioPart = parts.find(p => p.inlineData?.data);
+  const base64Data = audioPart?.inlineData?.data;
 
   if (!base64Data) {
+    if (modelIndex + 1 < CONTENT_TTS_MODELS.length) {
+      console.warn(`${model} did not return audio data → trying fallback TTS model...`);
+      return callSingleTtsChunk(text, voiceName, apiKey, modelIndex + 1);
+    }
     throw new Error('Gemini API did not return native audio data.');
   }
 
-  return base64Data;
+  const mimeType = audioPart.inlineData.mimeType || '';
+  const rateMatch = mimeType.match(/rate=(\d+)/i);
+  const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+
+  return { base64Data, sampleRate };
 }
 
 async function saveAudioToGoogleDrive(filename, audioBlob) {
