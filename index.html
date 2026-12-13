@@ -1440,27 +1440,23 @@ function getActiveApiKey() {
   return state.apiKey;
 }
 
-// Dynamically resolves available models
+// Dynamically resolves available text-generation models
 function getModelList() {
   const activeKey = getActiveApiKey();
   if (!activeKey || activeKey === "") {
-    return ['gemini-2.5-flash']; // Use standard active generation endpoints
+    return ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
   }
   return [
+    'gemini-3.8-flash',
     'gemini-3.6-flash',
     'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
+    'gemini-4-carbon',
+    'gemini-4-neon',
     'gemini-3.1-flash-lite',
-    'gemini-3.0-flash',
-    'gemini-2.5-flash-tts',
     'gemini-2.5-flash',
     'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
-    'gemma-4-26b',
-    'gemini-embedding-002',
-    'gemini-embedding-001',
-    'gemini-1.5-flash',
-    'gemini-1.5-pro'
+    'gemini-2.0-flash'
   ];
 }
 
@@ -3669,7 +3665,9 @@ async function callGemini(messages, systemInstruction = '', modelIndex = 0) {
   }
 
   const data = await r.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const textPart = [...parts].reverse().find(p => !p.thought && p.text && p.text.trim());
+  const text = textPart?.text || parts[0]?.text;
   if (!text) throw new Error('Empty response from Gemini');
   return text;
 }
@@ -4582,7 +4580,7 @@ function closePublisherRequestModal() {
 <script src="learn/learn.js?v=2"></script>
 <script src="learn/addCourse.js"></script>
 <script src="hunt/hunt.js"></script>
-<script src="content/content.js?v=2"></script>
+<script src="content/content.js?v=3"></script>
 <script src="thoughts/thoughts.js"></script>
 <script src="challenge/challenge_data.js"></script>
 <script src="challenge/challenge.js"></script>

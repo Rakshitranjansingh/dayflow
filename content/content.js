@@ -160,50 +160,98 @@ function updateTtsCounterUI() {
   }
 }
 
-async function callGeminiWithSearch(prompt, modelIndex = 0) {
+async function discoverContentTextModels(apiKey) {
+  if (window._discoveredContentModels) return window._discoveredContentModels;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list = (json.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        m.name &&
+        /^models\/gemini-/i.test(m.name) &&
+        !/(tts|embedding|image|imagen|veo|aqa|robotics|computer-use|audio)/i.test(m.name)
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+    window._discoveredContentModels = list;
+    return list;
+  } catch (e) {
+    return [];
+  }
+}
+
+function getContentTextModels() {
+  const base = typeof getModelList === 'function' ? getModelList() : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+  return base.filter(m => !/(tts|embedding|gemma|image|imagen|veo)/i.test(m));
+}
+
+async function callGeminiWithSearch(prompt, modelIndex = 0, useSearch = true, modelsOverride = null, didDiscover = false) {
   const apiKey = getActiveApiKey();
-  const models = typeof getModelList === 'function' ? getModelList() : ['gemini-2.0-flash'];
+  const models = modelsOverride || getContentTextModels();
+
   if (modelIndex >= models.length) {
+    if (!didDiscover) {
+      const liveModels = await discoverContentTextModels(apiKey);
+      const extraModels = liveModels.filter(m => !models.includes(m));
+      if (extraModels.length > 0) {
+        console.warn('Trying dynamically discovered Gemini models:', extraModels);
+        return callGeminiWithSearch(prompt, 0, useSearch, extraModels, true);
+      }
+    }
     throw new Error('All models rate limited or unsupported. Try again in a moment.');
   }
 
   const model = models[modelIndex];
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 4096
+    }
+  };
+  if (useSearch) {
+    body.tools = [{ google_search: {} }];
+  }
+
   let response;
   try {
     response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 4096
-        }
-      })
+      body: JSON.stringify(body)
     });
   } catch (netErr) {
     console.error(`Network error calling ${model}:`, netErr);
     if (modelIndex + 1 < models.length) {
-      return callGeminiWithSearch(prompt, modelIndex + 1);
+      return callGeminiWithSearch(prompt, modelIndex + 1, useSearch, models, didDiscover);
+    }
+    if (!didDiscover) {
+      return callGeminiWithSearch(prompt, models.length, useSearch, models, false);
     }
     throw netErr;
   }
 
-  if (response.status === 429 && modelIndex + 1 < models.length) {
-    console.warn(`${model} rate limited → trying fallback...`);
-    return callGeminiWithSearch(prompt, modelIndex + 1);
+  // If search grounding tool is rejected (400) on this model/tier, retry once WITHOUT search tool
+  if (response.status === 400 && useSearch) {
+    console.warn(`${model} rejected google_search tool (400) → retrying without search grounding...`);
+    return callGeminiWithSearch(prompt, modelIndex, false, models, didDiscover);
   }
-  if (response.status >= 500 && modelIndex + 1 < models.length) {
+
+  if (response.status === 429) {
+    console.warn(`${model} rate limited → trying fallback...`);
+    return callGeminiWithSearch(prompt, modelIndex + 1, useSearch, models, didDiscover);
+  }
+  if (response.status >= 500) {
     console.warn(`${model} server error (${response.status}) → trying fallback...`);
-    return callGeminiWithSearch(prompt, modelIndex + 1);
+    return callGeminiWithSearch(prompt, modelIndex + 1, useSearch, models, didDiscover);
   }
   if (!response.ok) {
-    if ((response.status === 404 || response.status === 400) && modelIndex + 1 < models.length) {
+    if (response.status === 404 || response.status === 400 || response.status === 403) {
       console.warn(`${model} unsupported status (${response.status}) → trying fallback...`);
-      return callGeminiWithSearch(prompt, modelIndex + 1);
+      return callGeminiWithSearch(prompt, modelIndex + 1, useSearch, models, didDiscover);
     }
     const err = await response.json().catch(() => ({}));
     throw new Error(err.error?.message || `API Error ${response.status}`);
@@ -346,7 +394,8 @@ Return ONLY the script formatted with time markers:
   }
 
   try {
-    const data = await callGeminiWithSearch(prompt);
+    const useWebSearch = style !== 'storytelling';
+    const data = await callGeminiWithSearch(prompt, 0, useWebSearch);
 
     if (loadingText) loadingText.textContent = 'Writing Hinglish script...';
     
@@ -355,9 +404,9 @@ Return ONLY the script formatted with time markers:
     
     const parts = candidate.content?.parts || [];
     let fullText = '';
-    // Find the last part that has non-empty text (the final grounded output)
+    // Find the last non-thought part that has non-empty text (the final grounded output)
     for (let i = parts.length - 1; i >= 0; i--) {
-      if (parts[i].text && parts[i].text.trim()) {
+      if (!parts[i].thought && parts[i].text && parts[i].text.trim()) {
         fullText = parts[i].text;
         break;
       }
@@ -541,10 +590,17 @@ Return ONLY the complete daily blog script formatted with time markers.`;
   try {
     let resultText = '';
     if (typeof callGemini === 'function') {
-      resultText = await callGemini([{ role: 'user', parts: [{ text: prompt }] }]);
-    } else if (typeof callGeminiWithSearch === 'function') {
-      const resp = await callGeminiWithSearch(prompt);
-      resultText = resp.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      try {
+        resultText = await callGemini([{ role: 'user', parts: [{ text: prompt }] }]);
+      } catch (primaryErr) {
+        console.warn('callGemini failed for daily blog, falling back to model discovery:', primaryErr);
+      }
+    }
+    if (!resultText && typeof callGeminiWithSearch === 'function') {
+      const resp = await callGeminiWithSearch(prompt, 0, false);
+      const parts = resp.candidates?.[0]?.content?.parts || [];
+      const textPart = [...parts].reverse().find(p => !p.thought && p.text && p.text.trim());
+      resultText = textPart?.text || '';
     }
 
     if (!resultText || !resultText.trim()) {
